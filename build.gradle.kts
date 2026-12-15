@@ -18,6 +18,7 @@ allprojects {
 subprojects {
     apply(plugin = "dev.architectury.loom-no-remap")
     apply(plugin = "architectury-plugin")
+    apply(plugin = "maven-publish")
 
     extensions.configure<BasePluginExtension> {
         archivesName = "${rootProject.property("archives_name")}-${project.name}"
@@ -40,32 +41,8 @@ subprojects {
         options.encoding = "UTF-8"
         options.release = javaVersion
     }
-}
 
-configure(listOf(project(":fabric"), project(":neoforge"))) {
-    apply(plugin = "maven-publish")
-
-    // Libraries the common code needs at runtime, jar-in-jar'd into each platform jar along with
-    // all of their transitive dependencies (Loom's `include` only nests what's listed directly).
-    val jarInJar = configurations.create("jarInJar") {
-        isCanBeResolved = true
-        isCanBeConsumed = false
-    }
-    configurations.named("implementation") { extendsFrom(jarInJar) }
-    configurations.named("include") {
-        withDependencies {
-            jarInJar.incoming.artifacts.artifacts
-                .map { it.id.componentIdentifier }
-                .filterIsInstance<ModuleComponentIdentifier>()
-                .forEach { add(project.dependencies.create("${it.group}:${it.module}:${it.version}")) }
-        }
-    }
-    dependencies {
-        "jarInJar"("org.incendo:cloud-brigadier:${property("cloud_version")}")
-    }
-
-    // Only the platform jars are published (common is merged into each).
-
+    // Every module is published: each platform jar (with common merged in) and common on its own.
     extensions.configure<PublishingExtension> {
         publications {
             create<MavenPublication>("mavenJava") {
@@ -83,5 +60,26 @@ configure(listOf(project(":fabric"), project(":neoforge"))) {
                 credentials(PasswordCredentials::class)
             }
         }
+    }
+}
+
+configure(listOf(project(":fabric"), project(":neoforge"))) {
+    // Libraries the common code needs at runtime, jar-in-jar'd into each platform jar along with
+    // all of their transitive dependencies (Loom's `include` only nests what's listed directly).
+    val jarInJar = configurations.create("jarInJar") {
+        isCanBeResolved = true
+        isCanBeConsumed = false
+    }
+    configurations.named("implementation") { extendsFrom(jarInJar) }
+    configurations.named("include") {
+        withDependencies {
+            jarInJar.incoming.artifacts.artifacts
+                .map { it.id.componentIdentifier }
+                .filterIsInstance<ModuleComponentIdentifier>()
+                .forEach { add(project.dependencies.create("${it.group}:${it.module}:${it.version}")) }
+        }
+    }
+    dependencies {
+        "jarInJar"("org.incendo:cloud-brigadier:${property("cloud_version")}")
     }
 }
