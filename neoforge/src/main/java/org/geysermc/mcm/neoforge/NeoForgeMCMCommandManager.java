@@ -2,6 +2,7 @@ package org.geysermc.mcm.neoforge;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.permissions.Permission;
 import net.neoforged.neoforge.common.NeoForge;
@@ -40,6 +41,8 @@ public class NeoForgeMCMCommandManager<S> extends MCMCommandManager<S> {
                         .filter(n -> n.getNodeName().equals(permission) && n.getType() == PermissionTypes.BOOLEAN)
                         .findFirst()
                         .orElse(null));
+            } catch (CacheLoader.InvalidCacheLoadException e) {
+                return false; // The permission is not registered
             } catch (ExecutionException e) {
                 throw new RuntimeException("Exception location permission node " + permission, e);
             }
