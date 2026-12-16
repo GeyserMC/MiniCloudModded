@@ -7,11 +7,7 @@
   "authors": [],
   "license": "MIT",
   "environment": "*",
-  "entrypoints": {
-    "main": [
-      "org.geysermc.mcm.fabric.MiniCloudModdedFabric"
-    ]
-  },
+  "entrypoints": {},
   "mixins": [
     "${mod_id}.mixins.json"
   ],

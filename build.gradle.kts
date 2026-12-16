@@ -18,6 +18,7 @@ allprojects {
 subprojects {
     apply(plugin = "dev.architectury.loom-no-remap")
     apply(plugin = "architectury-plugin")
+    apply(plugin = "java-library")
     apply(plugin = "maven-publish")
 
     extensions.configure<BasePluginExtension> {
@@ -28,8 +29,20 @@ subprojects {
         // Loom adds the Minecraft/Fabric repositories itself; only add repos for other mod dependencies here.
     }
 
+    configurations {
+        create("transitiveInclude") {
+            isCanBeResolved = true
+            isCanBeConsumed = false
+            extendsFrom(getByName("api"))
+
+            exclude(group = "org.checkerframework")
+            exclude(group = "org.apiguardian")
+        }
+    }
+
     dependencies {
         "minecraft"("net.minecraft:minecraft:$minecraftVersion")
+        "api"("org.incendo:cloud-brigadier:${property("cloud_version")}")
     }
 
     extensions.configure<JavaPluginExtension> {
@@ -42,22 +55,14 @@ subprojects {
         options.release = javaVersion
     }
 
-    // Libraries shaded into every published jar (unrelocated, since cloud types are part of
-    // common's public API), along with all of their transitive dependencies.
-    val shade = configurations.create("shade") {
-        isCanBeResolved = true
-        isCanBeConsumed = false
-    }
-    dependencies {
-        "shade"("org.incendo:cloud-brigadier:${property("cloud_version")}")
-    }
-
     // Every module is published as org.geysermc.minicloudmodded:<module>:<version>: each platform
-    // jar (with common and cloud merged in) and common on its own (with cloud merged in).
+    // jar (with common merged in and cloud jar-in-jar'd) and common on its own. Cloud is also listed
+    // as a dependency in every POM.
     extensions.configure<PublishingExtension> {
         publications {
             create<MavenPublication>("mavenJava") {
                 artifactId = project.name
+                from(components["java"])
             }
         }
         repositories {
@@ -74,20 +79,15 @@ subprojects {
 }
 
 configure(listOf(project(":fabric"), project(":neoforge"))) {
-    extensions.configure<PublishingExtension> {
-        publications.named<MavenPublication>("mavenJava") { from(components["java"]) }
-    }
-
-    // Cloud is on the classpath for compiling and running, but kept out of the published
-    // dependencies, since its classes are shaded straight into the platform jar.
-    val shade = configurations.getByName("shade")
-    configurations.named("compileClasspath") { extendsFrom(shade) }
-    configurations.named("runtimeClasspath") { extendsFrom(shade) }
-
-    tasks.named<Jar>("jar") {
-        inputs.files(shade)
-        from({ shade.map { zipTree(it) } }) {
-            exclude("META-INF/MANIFEST.MF", "module-info.class", "META-INF/versions/*/module-info.class")
+    // Jar-in-jar everything in `transitiveInclude` into the platform jar. Loom's `include` only
+    // nests the dependencies listed in it directly, so each resolved module is added on its own.
+    val transitiveInclude = configurations.getByName("transitiveInclude")
+    configurations.named("include") {
+        withDependencies {
+            transitiveInclude.incoming.artifacts.artifacts
+                .map { it.id.componentIdentifier }
+                .filterIsInstance<ModuleComponentIdentifier>()
+                .forEach { add(project.dependencies.create("${it.group}:${it.module}:${it.version}")) }
         }
     }
 }
