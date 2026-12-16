@@ -42,12 +42,22 @@ subprojects {
         options.release = javaVersion
     }
 
-    // Every module is published: each platform jar (with common merged in) and common on its own.
+    // Libraries shaded into every published jar (unrelocated, since cloud types are part of
+    // common's public API), along with all of their transitive dependencies.
+    val shade = configurations.create("shade") {
+        isCanBeResolved = true
+        isCanBeConsumed = false
+    }
+    dependencies {
+        "shade"("org.incendo:cloud-brigadier:${property("cloud_version")}")
+    }
+
+    // Every module is published as org.geysermc.minicloudmodded:<module>:<version>: each platform
+    // jar (with common and cloud merged in) and common on its own (with cloud merged in).
     extensions.configure<PublishingExtension> {
         publications {
             create<MavenPublication>("mavenJava") {
-                artifactId = extensions.getByType<BasePluginExtension>().archivesName.get()
-                from(components["java"])
+                artifactId = project.name
             }
         }
         repositories {
@@ -64,22 +74,20 @@ subprojects {
 }
 
 configure(listOf(project(":fabric"), project(":neoforge"))) {
-    // Libraries the common code needs at runtime, jar-in-jar'd into each platform jar along with
-    // all of their transitive dependencies (Loom's `include` only nests what's listed directly).
-    val jarInJar = configurations.create("jarInJar") {
-        isCanBeResolved = true
-        isCanBeConsumed = false
+    extensions.configure<PublishingExtension> {
+        publications.named<MavenPublication>("mavenJava") { from(components["java"]) }
     }
-    configurations.named("implementation") { extendsFrom(jarInJar) }
-    configurations.named("include") {
-        withDependencies {
-            jarInJar.incoming.artifacts.artifacts
-                .map { it.id.componentIdentifier }
-                .filterIsInstance<ModuleComponentIdentifier>()
-                .forEach { add(project.dependencies.create("${it.group}:${it.module}:${it.version}")) }
+
+    // Cloud is on the classpath for compiling and running, but kept out of the published
+    // dependencies, since its classes are shaded straight into the platform jar.
+    val shade = configurations.getByName("shade")
+    configurations.named("compileClasspath") { extendsFrom(shade) }
+    configurations.named("runtimeClasspath") { extendsFrom(shade) }
+
+    tasks.named<Jar>("jar") {
+        inputs.files(shade)
+        from({ shade.map { zipTree(it) } }) {
+            exclude("META-INF/MANIFEST.MF", "module-info.class", "META-INF/versions/*/module-info.class")
         }
-    }
-    dependencies {
-        "jarInJar"("org.incendo:cloud-brigadier:${property("cloud_version")}")
     }
 }
