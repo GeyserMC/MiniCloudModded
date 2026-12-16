@@ -22,28 +22,24 @@ import org.jspecify.annotations.NonNull;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class MCMCommandManager<S> extends CommandManager<S>
+public abstract class MCMCommandManager<S> extends CommandManager<S>
         implements BrigadierManagerHolder<S, CommandSourceStack>,
         SenderMapperHolder<CommandSourceStack, S> {
     private final SenderMapper<CommandSourceStack, S> senderMapper;
     private final CloudBrigadierManager<S, CommandSourceStack> brigadierManager;
     private final SuggestionFactory<S, ? extends TooltipSuggestion> suggestionFactory;
-    private final PermissionCheck<S> permissionCheck;
     private final Set<Command<S>> commands;
 
     public MCMCommandManager(ExecutionCoordinator<S> executionCoordinator,
-                             SenderMapper<CommandSourceStack, S> senderMapper,
-                             PermissionCheck<S> permissionCheck) {
-        this(executionCoordinator, senderMapper, permissionCheck, ConcurrentHashMap.newKeySet());
+                             SenderMapper<CommandSourceStack, S> senderMapper) {
+        this(executionCoordinator, senderMapper, ConcurrentHashMap.newKeySet());
     }
 
     private MCMCommandManager(ExecutionCoordinator<S> executionCoordinator,
                               SenderMapper<CommandSourceStack, S> senderMapper,
-                              PermissionCheck<S> permissionCheck,
                               Set<Command<S>> commands) {
         super(executionCoordinator, commands::add);
         this.senderMapper = senderMapper;
-        this.permissionCheck = permissionCheck;
         this.commands = commands;
         this.suggestionFactory = super.suggestionFactory().mapped(TooltipSuggestion::tooltipSuggestion);
         this.brigadierManager = new CloudBrigadierManager<>(this, senderMapper);
@@ -67,11 +63,6 @@ public class MCMCommandManager<S> extends CommandManager<S>
                 root.addChild(BrigadierUtil.buildRedirect(alias, node));
             }
         }
-    }
-
-    @Override
-    public boolean hasPermission(@NonNull S sender, String permission) {
-        return permission.isEmpty() || permissionCheck.hasPermission(sender, Permission.of(permission));
     }
 
     @Override
