@@ -10,7 +10,6 @@ import net.neoforged.neoforge.server.permission.PermissionAPI;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
 import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
 import org.geysermc.mcm.MCMCommandManager;
-import org.geysermc.mcm.PermissionCheck;
 import org.incendo.cloud.SenderMapper;
 import org.incendo.cloud.execution.ExecutionCoordinator;
 import org.jspecify.annotations.NonNull;
@@ -20,7 +19,7 @@ import java.util.concurrent.ExecutionException;
 public class NeoForgeMCMCommandManager<S> extends MCMCommandManager<S> {
     private final Cache<String, PermissionNode<Boolean>> permissionNodeCache = CacheBuilder.newBuilder().maximumSize(100).build();
 
-    public NeoForgeMCMCommandManager(ExecutionCoordinator<S> executionCoordinator, SenderMapper<CommandSourceStack, S> senderMapper, PermissionCheck<S> permissionCheck) {
+    public NeoForgeMCMCommandManager(ExecutionCoordinator<S> executionCoordinator, SenderMapper<CommandSourceStack, S> senderMapper) {
         super(executionCoordinator, senderMapper);
 
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> {
